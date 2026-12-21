@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoramento de Excesso de Velocidade · Portfólio</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<style>
+:root{
+  --bg:#0a0d14; --card:#111827; --line:#1e2d45; --ink:#e6ebf2; --muted:#8a97ab;
+  --cyan:#00e5ff; --green:#00ff88; --red:#ff4d6d; --yellow:#ffd60a; --orange:#fb923c;
+  --r:10px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif}
+.num{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1600px;margin:0 auto;padding:24px 32px 40px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:22px;font-weight:600;letter-spacing:.2px}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.tag{display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--yellow)}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.filtros label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;min-width:150px}
+button{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--cyan)}
+button.prim{border-color:var(--cyan);color:var(--cyan)}
+.resumo{margin:16px 0;padding:12px 16px;border-left:3px solid var(--cyan);background:var(--card);border-radius:0 var(--r) var(--r) 0;color:#c9d2df}
+.resumo b{color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.kpi .t{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:30px;font-weight:600;margin-top:4px}
+.kpi .d{font-size:12px;color:var(--muted);margin-top:4px}
+.kpi.alerta{border-color:var(--red)} .kpi.alerta .v{color:var(--red)}
+.grid{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.card h2{margin:0 0 4px;font-size:14px;font-weight:600}
+.card .h{font-size:12px;color:var(--muted);margin-bottom:12px}
+.ch{position:relative;height:280px}
+.ch.alto{height:340px}
+.tab-wrap{max-height:420px;overflow:auto;border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--card);text-align:left;color:var(--muted);font-weight:500;font-size:12px;padding:8px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+td{padding:8px;border-bottom:1px solid #172235;white-space:nowrap}
+tr:hover td{background:#152036}
+td.r,th.r{text-align:right}
+.b{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.b.leve{background:#3a3410;color:var(--yellow)} .b.moderado{background:#3a2512;color:var(--orange)} .b.grave{background:#3d1520;color:var(--red)}
+.full{grid-column:1/-1}
+.linha{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+footer{margin-top:24px;color:var(--muted);font-size:12px}
+@media(max-width:1100px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.wrap{padding:16px}.kpis{grid-template-columns:1fr}select{min-width:0;width:100%}.filtros label{flex:1 1 45%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Monitoramento de Excesso de Velocidade <span class="tag">dados fictícios</span></h1>
+    <div class="sub">Transportadora Modelo · frota pesada · janeiro a junho de 2026</div>
+  </div>
+  <div class="filtros">
+    <label>Mês<select id="fMes"></select></label>
+    <label>Operação<select id="fOper"></select></label>
+    <label>Motorista<select id="fMot"></select></label>
+    <label>Gravidade<select id="fGrav"></select></label>
+    <button id="limpar">Limpar filtros</button>
+  </div>
+</header>
+
+<div class="resumo" id="resumo"></div>
+
+<div class="kpis">
+  <div class="kpi"><div class="t">Eventos de excesso</div><div class="v num" id="kEv"></div><div class="d" id="kEvD"></div></div>
+  <div class="kpi alerta"><div class="t">Eventos graves (mais de 20 km/h acima)</div><div class="v num" id="kGr"></div><div class="d" id="kGrD"></div></div>
+  <div class="kpi"><div class="t">Motoristas com 3 ou mais eventos graves</div><div class="v num" id="kRe"></div><div class="d" id="kReD"></div></div>
+  <div class="kpi"><div class="t">Maior velocidade registrada</div><div class="v num" id="kMx"></div><div class="d" id="kMxD"></div></div>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>Eventos por mês</h2><div class="h">Clique em um mês para filtrar o painel</div><div class="ch"><canvas id="cMes"></canvas></div></div>
+  <div class="card"><h2>Eventos por faixa de excesso</h2><div class="h">Leve: até 10 km/h · Moderado: 11 a 20 · Grave: acima de 20</div><div class="ch"><canvas id="cGrav"></canvas></div></div>
+  <div class="card"><h2>Motoristas com mais eventos</h2><div class="h">Os 10 primeiros · clique para ver só o motorista</div><div class="ch alto"><canvas id="cMot"></canvas></div></div>
+  <div class="card"><h2>Eventos por operação</h2><div class="h">Clique para filtrar a operação</div><div class="ch alto"><canvas id="cOper"></canvas></div></div>
+  <div class="card full">
+    <div class="linha"><div><h2>Eventos</h2><div class="h" id="tabInfo"></div></div><button class="prim" id="csv">Exportar CSV</button></div>
+    <div class="tab-wrap"><table><thead><tr>
+      <th data-k="data">Data e hora</th><th data-k="motorista">Motorista</th><th data-k="placa">Placa</th><th data-k="operacao">Operação</th><th data-k="via">Via</th>
+      <th data-k="carregado">Situação</th><th data-k="limite" class="r">Limite</th><th data-k="velocidade" class="r">Velocidade</th><th data-k="excesso" class="r">Excesso</th><th data-k="grav">Gravidade</th>
+    </tr></thead><tbody id="tb"></tbody></table></div>
+  </div>
+</div>
+<footer>Projeto de portfólio de Edson Rafael dos Santos. Empresa, motoristas, placas e eventos são inventados.</footer>
+</div>
+
+<script>
+const DADOS = __DADOS__;
+const MESES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const MES_LONGO = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const COR = {leve:"#ffd60a", moderado:"#fb923c", grave:"#ff4d6d", cyan:"#00e5ff", txt:"#e6ebf2", muted:"#8a97ab", grid:"#1e2d45"};
+const fmt = n => n.toLocaleString("pt-BR");
+const pct = n => n.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
+
+DADOS.forEach(e=>{
+  e.excesso = e.velocidade - e.limite;
+  e.grav = e.excesso>20 ? "grave" : e.excesso>10 ? "moderado" : "leve";
+  e.mes = +e.data.slice(5,7);
+});
+
+const F = {mes:"", oper:"", mot:"", grav:""};
+const uniq = k => [...new Set(DADOS.map(e=>e[k]))].sort((a,b)=>String(a).localeCompare(String(b),"pt-BR"));
+function opcoes(id, lista, rot){ const s=document.getElementById(id); s.innerHTML='<option value="">Todos</option>'+lista.map(v=>`<option value="${v}">${rot?rot(v):v}</option>`).join(""); }
+opcoes("fMes", uniq("mes"), v=>MES_LONGO[v-1][0].toUpperCase()+MES_LONGO[v-1].slice(1));
+opcoes("fOper", uniq("operacao"));
+opcoes("fMot", uniq("motorista"));
+opcoes("fGrav", ["leve","moderado","grave"], v=>v[0].toUpperCase()+v.slice(1));
+const SEL = {fMes:"mes", fOper:"oper", fMot:"mot", fGrav:"grav"};
+Object.entries(SEL).forEach(([id,k])=>document.getElementById(id).addEventListener("change",ev=>{F[k]=ev.target.value;render();}));
+document.getElementById("limpar").onclick=()=>{Object.keys(F).forEach(k=>F[k]="");render();};
+function setF(k,v){ F[k] = (String(F[k])===String(v)) ? "" : String(v); render(); }
+
+function filtrar(ignorar){
+  return DADOS.filter(e=>
+    (ignorar==="mes"  || !F.mes  || e.mes==F.mes) &&
+    (ignorar==="oper" || !F.oper || e.operacao===F.oper) &&
+    (ignorar==="mot"  || !F.mot  || e.motorista===F.mot) &&
+    (ignorar==="grav" || !F.grav || e.grav===F.grav));
+}
+const contar = (arr,k)=>arr.reduce((m,e)=>(m[e[k]]=(m[e[k]]||0)+1,m),{});
+
+Chart.register(ChartDataLabels);
+Chart.defaults.color = COR.muted;
+Chart.defaults.font.family = '"Segoe UI",Inter,system-ui,sans-serif';
+Chart.defaults.plugins.legend.display = false;
+Chart.defaults.plugins.tooltip.callbacks.label = c => " "+fmt(c.parsed.y ?? c.parsed.x)+" eventos";
+const LBL = {color:COR.txt, font:{size:11,weight:"bold"}, formatter:v=>v?fmt(v):""};
+const eixo = (max,hor)=>({grid:{color:COR.grid}, ticks:{callback:v=>fmt(v)}, beginAtZero:true, suggestedMax:Math.ceil(max*1.12)});
+const charts = {};
+function grafico(id, cfg){ if(charts[id]) charts[id].destroy(); charts[id]=new Chart(document.getElementById(id), cfg); }
+const destaque = (sel, val, base) => sel==="" ? base : (String(sel)===String(val) ? base : base+"40");
+
+function render(){
+  Object.entries(SEL).forEach(([id,k])=>document.getElementById(id).value=F[k]);
+  const d = filtrar();
+  const total = d.length;
+  const graves = d.filter(e=>e.grav==="grave").length;
+  const porMot = contar(d,"motorista");
+  const reinc = Object.values(contar(d.filter(e=>e.grav==="grave"),"motorista")).filter(n=>n>=3).length;
+  const nMot = Object.keys(porMot).length;
+  const mx = d.reduce((a,e)=>e.velocidade>(a?.velocidade??0)?e:a,null);
+
+  document.getElementById("kEv").textContent = fmt(total);
+  document.getElementById("kEvD").textContent = nMot ? `${fmt(nMot)} motoristas envolvidos` : "Nenhum evento";
+  document.getElementById("kGr").textContent = fmt(graves);
+  document.getElementById("kGrD").textContent = total ? `${pct(graves/total*100)} do total` : "—";
+  document.getElementById("kRe").textContent = fmt(reinc);
+  document.getElementById("kReD").textContent = nMot ? `de ${fmt(nMot)} motoristas com evento · prioridade de conversa` : "—";
+  document.getElementById("kMx").textContent = mx ? fmt(mx.velocidade)+" km/h" : "—";
+  document.getElementById("kMxD").textContent = mx ? `${mx.motorista} · via de ${mx.limite} km/h` : "—";
+
+  // Resumo executivo gerado dos dados (considera os filtros, exceto o de mês, para comparar trimestres)
+  const dm = filtrar("mes");
+  const t1 = dm.filter(e=>e.mes<=3).length, t2 = dm.filter(e=>e.mes>=4).length;
+  const top = Object.entries(porMot).sort((a,b)=>b[1]-a[1]);
+  const top3 = top.slice(0,3).reduce((s,x)=>s+x[1],0);
+  let r = "";
+  if(t1 && !F.mes) r += `De abril a junho foram <b>${fmt(t2)}</b> eventos, contra ${fmt(t1)} de janeiro a março: <b>${t2<=t1?"queda":"alta"} de ${pct(Math.abs(t2-t1)/t1*100)}</b>. `;
+  if(top.length>=3 && !F.mot) r += `Os 3 motoristas com mais eventos respondem por <b>${pct(top3/total*100)}</b> do total, então uma conversa com eles tem o maior efeito. `;
+  if(total) r += `${fmt(graves)} eventos passaram de 20 km/h acima do limite e pedem retorno imediato do gestor.`;
+  document.getElementById("resumo").innerHTML = r || "Nenhum evento para os filtros escolhidos.";
+
+  // Por mês
+  const dMes = contar(filtrar("mes"),"mes");
+  const meses = uniq("mes");
+  const vMes = meses.map(m=>dMes[m]||0);
+  grafico("cMes",{type:"bar",data:{labels:meses.map(m=>MESES[m-1]),datasets:[{data:vMes,backgroundColor:meses.map(m=>destaque(F.mes,m,COR.cyan)),borderRadius:6,maxBarThickness:56}]},
+    options:{maintainAspectRatio:false,onClick:(e,el)=>el.length&&setF("mes",meses[el[0].index]),
+      plugins:{datalabels:{...LBL,anchor:"end",align:"end"}},scales:{y:eixo(Math.max(...vMes,1)),x:{grid:{display:false}}}}});
+
+  // Gravidade (semáforo)
+  const gs = ["leve","moderado","grave"];
+  const dG = contar(filtrar("grav"),"grav");
+  const vG = gs.map(g=>dG[g]||0);
+  grafico("cGrav",{type:"bar",data:{labels:["Leve","Moderado","Grave"],datasets:[{data:vG,backgroundColor:gs.map(g=>destaque(F.grav,g,COR[g])),borderRadius:6,maxBarThickness:72}]},
+    options:{maintainAspectRatio:false,onClick:(e,el)=>el.length&&setF("grav",gs[el[0].index]),
+      plugins:{datalabels:{...LBL,anchor:"end",align:"end"}},scales:{y:eixo(Math.max(...vG,1)),x:{grid:{display:false}}}}});
+
+  // Motoristas (top 10)
+  const dM = Object.entries(contar(filtrar("mot"),"motorista")).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"pt-BR")).slice(0,10);
+  grafico("cMot",{type:"bar",data:{labels:dM.map(x=>x[0]),datasets:[{data:dM.map(x=>x[1]),backgroundColor:dM.map(x=>destaque(F.mot,x[0],COR.cyan)),borderRadius:4,barThickness:18}]},
+    options:{indexAxis:"y",maintainAspectRatio:false,onClick:(e,el)=>el.length&&setF("mot",dM[el[0].index][0]),
+      plugins:{datalabels:{...LBL,anchor:"end",align:"end"},tooltip:{callbacks:{label:c=>" "+fmt(c.parsed.x)+" eventos"}}},
+      scales:{x:eixo(Math.max(...dM.map(x=>x[1]),1)),y:{grid:{display:false},ticks:{color:COR.txt}}}}});
+
+  // Operações
+  const dO = Object.entries(contar(filtrar("oper"),"operacao")).sort((a,b)=>a[0].localeCompare(b[0],"pt-BR"));
+  grafico("cOper",{type:"bar",data:{labels:dO.map(x=>x[0]),datasets:[{data:dO.map(x=>x[1]),backgroundColor:dO.map(x=>destaque(F.oper,x[0],COR.cyan)),borderRadius:6,maxBarThickness:64}]},
+    options:{maintainAspectRatio:false,onClick:(e,el)=>el.length&&setF("oper",dO[el[0].index][0]),
+      plugins:{datalabels:{...LBL,anchor:"end",align:"end"}},scales:{y:eixo(Math.max(...dO.map(x=>x[1]),1)),x:{grid:{display:false},ticks:{color:COR.txt}}}}});
+
+  tabela(d);
+}
+
+let ord = {k:"data", dir:-1};
+document.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k; ord = {k, dir: ord.k===k ? -ord.dir : (k==="data"||k==="velocidade"||k==="excesso"?-1:1)}; render();});
+function tabela(d){
+  const s = [...d].sort((a,b)=>{const x=a[ord.k],y=b[ord.k]; return (typeof x==="number"? x-y : String(x).localeCompare(String(y),"pt-BR"))*ord.dir;});
+  const vis = s.slice(0,300);
+  document.getElementById("tabInfo").textContent = d.length>300 ? `Mostrando 300 de ${fmt(d.length)} eventos · o CSV leva todos` : `${fmt(d.length)} eventos`;
+  const dt = v=>v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4)+" "+v.slice(11);
+  document.getElementById("tb").innerHTML = vis.map(e=>`<tr data-m="${e.motorista}"><td class="num">${dt(e.data)}</td><td>${e.motorista}</td><td class="num">${e.placa}</td><td>${e.operacao}</td><td>${e.via}</td><td>${e.carregado?"Carregado":"Vazio"}</td><td class="r num">${e.limite}</td><td class="r num">${e.velocidade}</td><td class="r num">+${e.excesso}</td><td><span class="b ${e.grav}">${e.grav[0].toUpperCase()+e.grav.slice(1)}</span></td></tr>`).join("");
+  document.querySelectorAll("#tb tr").forEach(tr=>tr.onclick=()=>setF("mot",tr.dataset.m));
+  window._atual = s;
+}
+document.getElementById("csv").onclick=()=>{
+  const cab = ["Data e hora","Motorista","Placa","Operação","Via","Situação","Limite (km/h)","Velocidade (km/h)","Excesso (km/h)","Gravidade"];
+  const linhas = window._atual.map(e=>[e.data,e.motorista,e.placa,e.operacao,e.via,e.carregado?"Carregado":"Vazio",e.limite,e.velocidade,e.excesso,e.grav].join(";"));
+  const blob = new Blob(["\ufeff"+[cab.join(";"),...linhas].join("\n")],{type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="excesso_velocidade_ficticio.csv"; a.click();
+};
+render();
+</script>
+</body>
+</html>
